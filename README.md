@@ -220,7 +220,6 @@ repository is synthetic (`data/synthetic/README.md`), and the figures are regene
 
 ## Links
 
-- Portfolio: PORTFOLIO_URL
 - LinkedIn: https://www.linkedin.com/in/stanislav-kim-ai/
 
 License: MIT (see `LICENSE`).

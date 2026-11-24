@@ -1,0 +1,48 @@
+kind,start_index,end_index,start_time,end_time,channels,description
+dropout,719,719,2030-01-30 23:00,2030-01-30 23:00,temp_return,missing return reading
+dropout,974,974,2030-02-10 14:00,2030-02-10 14:00,temp_return,missing return reading
+spike,1500,1502,2030-03-04 12:00,2030-03-04 14:00,temp_return,return sensor reads +12 C for 3 h
+drop,2600,2611,2030-04-19 08:00,2030-04-19 19:00,"temp_feed,temp_return",feed temperature drops 15 C for 12 h
+dropout,2815,2815,2030-04-28 07:00,2030-04-28 07:00,temp_return,return sensor reads exactly 0
+dropout,2923,2923,2030-05-02 19:00,2030-05-02 19:00,temp_return,missing return reading
+dropout,3603,3603,2030-05-31 03:00,2030-05-31 03:00,temp_return,missing return reading
+spike,4100,4102,2030-06-20 20:00,2030-06-20 22:00,temp_return,return sensor reads +12 C for 3 h
+dropout,4266,4266,2030-06-27 18:00,2030-06-27 18:00,temp_return,return sensor reads exactly 0
+dropout,4757,4757,2030-07-18 05:00,2030-07-18 05:00,temp_return,missing return reading
+sensor_swap,5200,5247,2030-08-05 16:00,2030-08-07 15:00,"temp_feed,temp_return",feed and return sensors swapped for 48 h
+dropout,5299,5299,2030-08-09 19:00,2030-08-09 19:00,temp_return,missing return reading
+dropout,5583,5583,2030-08-21 15:00,2030-08-21 15:00,temp_return,return sensor reads exactly 0
+dropout,5687,5687,2030-08-25 23:00,2030-08-25 23:00,temp_return,missing return reading
+dropout,6687,6687,2030-10-06 15:00,2030-10-06 15:00,temp_return,missing return reading
+drop,6900,6923,2030-10-15 12:00,2030-10-16 11:00,"temp_feed,temp_return",feed temperature drops 15 C for 24 h
+dropout,7369,7369,2030-11-04 01:00,2030-11-04 01:00,temp_return,missing return reading
+dropout,7500,7511,2030-11-09 12:00,2030-11-09 23:00,temp_return,12 h of missing return readings
+dropout,7524,7524,2030-11-10 12:00,2030-11-10 12:00,temp_return,missing return reading
+dropout,7882,7882,2030-11-25 10:00,2030-11-25 10:00,temp_return,missing return reading
+mass_imbalance,8000,8119,2030-11-30 08:00,2030-12-05 07:00,flow_return,return flow 8% low for 5 days (leak)
+dropout,8337,8337,2030-12-14 09:00,2030-12-14 09:00,temp_return,return sensor reads exactly 0
+dropout,8775,8775,2031-01-01 15:00,2031-01-01 15:00,temp_return,missing return reading
+dropout,8795,8795,2031-01-02 11:00,2031-01-02 11:00,temp_return,return sensor reads exactly 0
+dropout,8805,8805,2031-01-02 21:00,2031-01-02 21:00,temp_return,return sensor reads exactly 0
+dropout,9006,9006,2031-01-11 06:00,2031-01-11 06:00,temp_return,missing return reading
+dropout,9474,9474,2031-01-30 18:00,2031-01-30 18:00,temp_return,missing return reading
+spike,9800,9802,2031-02-13 08:00,2031-02-13 10:00,temp_return,return sensor reads +12 C for 3 h
+dropout,9891,9891,2031-02-17 03:00,2031-02-17 03:00,temp_return,missing return reading
+dropout,10892,10892,2031-03-30 20:00,2031-03-30 20:00,temp_return,missing return reading
+dropout,10924,10924,2031-04-01 04:00,2031-04-01 04:00,temp_return,return sensor reads exactly 0
+dropout,11388,11388,2031-04-20 12:00,2031-04-20 12:00,temp_return,missing return reading
+dropout,11582,11582,2031-04-28 14:00,2031-04-28 14:00,temp_return,missing return reading
+dropout,11636,11636,2031-04-30 20:00,2031-04-30 20:00,temp_return,missing return reading
+shutdown,11760,12263,2031-05-06 00:00,2031-05-26 23:00,all,"three-week shutdown: flow near zero, temperatures sag"
+dropout,13012,13012,2031-06-27 04:00,2031-06-27 04:00,temp_return,missing return reading
+drift,13500,13739,2031-07-17 12:00,2031-07-27 11:00,temp_return,return sensor drifts up to +5 C over 10 days
+dropout,14087,14087,2031-08-10 23:00,2031-08-10 23:00,temp_return,return sensor reads exactly 0
+drop,15000,15011,2031-09-18 00:00,2031-09-18 11:00,"temp_feed,temp_return",feed temperature drops 15 C for 12 h
+dropout,15041,15041,2031-09-19 17:00,2031-09-19 17:00,temp_return,return sensor reads exactly 0
+dropout,15843,15843,2031-10-23 03:00,2031-10-23 03:00,temp_return,missing return reading
+spike,16000,16002,2031-10-29 16:00,2031-10-29 18:00,temp_return,return sensor reads +12 C for 3 h
+dropout,16215,16215,2031-11-07 15:00,2031-11-07 15:00,temp_return,return sensor reads exactly 0
+dropout,16299,16299,2031-11-11 03:00,2031-11-11 03:00,temp_return,missing return reading
+dropout,16486,16486,2031-11-18 22:00,2031-11-18 22:00,temp_return,missing return reading
+dropout,16552,16552,2031-11-21 16:00,2031-11-21 16:00,temp_return,missing return reading
+dropout,16776,16776,2031-12-01 00:00,2031-12-01 00:00,temp_return,missing return reading

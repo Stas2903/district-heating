@@ -1,0 +1,23 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.13"
+      # Same locked environment as the README quick start; CPU-only torch wheels.
+      # The tests themselves use the offline encoder and the mock arbiter: no network calls, no API key.
+      - run: pip install -r requirements-lock.txt --extra-index-url https://download.pytorch.org/whl/cpu
+      - run: pip install --no-deps -e .
+      - run: python -m pytest
+      - run: python scripts/mutation_check.py

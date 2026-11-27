@@ -1,8 +1,9 @@
 """Deterministic offline stand-in for the vision-language arbiter.
 
 It is not a model and does not look at the image. It applies a fixed rule to
-the same interval facts the real arbiter receives, and answers in the same
-JSON format, so the rest of Stage 2 (parsing, re-tiering, consistency
+numbers computed for the same interval (each sensor against its surrounding
+context; the real arbiter instead gets the image plus a min/max/mean summary),
+and answers in the same JSON format, so the rest of Stage 2 (parsing, re-tiering, consistency
 analysis) runs end to end without a network or an API key.
 
 Rule: compare each *measured* temperature sensor (feed and return; the

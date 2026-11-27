@@ -38,7 +38,7 @@ Everything in this repository runs on **synthetic data**.
 - **Leakage-aware forecasting.** A direct multi-horizon LightGBM, one model per hour ahead, with a
   rolling-origin backtest whose outlier cleaning is fitted inside each training window. It is compared
   against seasonal-naive baselines.
-- **Engineering hygiene.** A one-command demo, a synthetic data generator with ground truth, 173 offline
+- **Engineering hygiene.** A one-command demo, a synthetic data generator with ground truth, 174 offline
   tests (under a minute), mutation checks on 16 critical guards, pinned dependencies, and CI.
 
 ## Architecture
@@ -112,6 +112,7 @@ Windows PowerShell:
 
 ```powershell
 python -m venv .venv
+Set-ExecutionPolicy -Scope Process Bypass   # this window only; PowerShell blocks activation scripts by default
 .venv\Scripts\Activate.ps1
 pip install -r requirements-lock.txt
 pip install --no-deps -e .
@@ -121,7 +122,7 @@ Then, in either shell:
 
 ```bash
 python -m heatnet demo                  # full run, real CLIP on CPU (~6 min; one-time ~600 MB weight download)
-python -m pytest                        # 173 offline tests, under a minute
+python -m pytest                        # 174 offline tests, under a minute
 python scripts/mutation_check.py        # 16 mutants, ~3 min: each critical guard has a test that fails when it is broken
 ```
 

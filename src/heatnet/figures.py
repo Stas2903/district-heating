@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import shutil
 
 import matplotlib
 
@@ -50,7 +49,7 @@ def forecast_week(pred: pd.DataFrame, path: str, hours: int = 168) -> str:
     tail = pred.tail(hours)
     fig, ax = plt.subplots(figsize=(11, 3.4))
     ax.plot(tail["time"], tail["actual"], color="#333333", linewidth=1.2, label="actual")
-    ax.plot(tail["time"], tail["model"], color="#2166ac", linewidth=1.1, label="direct LightGBM (24 h ahead)")
+    ax.plot(tail["time"], tail["model"], color="#2166ac", linewidth=1.1, label="direct LightGBM (1-24 h ahead of each daily origin)")
     ax.plot(tail["time"], tail["naive_24h"], color="#ef8a62", linewidth=0.9, linestyle="--", label="seasonal naive (same hour yesterday)")
     ax.set_ylabel("return flow (t/h)", fontsize=9)
     ax.set_title("Rolling backtest, last week (synthetic data)", fontsize=11)
@@ -63,10 +62,42 @@ def forecast_week(pred: pd.DataFrame, path: str, hours: int = 168) -> str:
     return path
 
 
+ACTION_TEXT = {"demoted": "sent to review", "promoted": "promoted to tier 1.5", "unchanged": "unchanged"}
+
+
+def choose_panel(records: list[dict]) -> dict | None:
+    """The arbiter record shown in the README.
+
+    Preference: a tier-2 interval the arbiter sent to review (in the mock run a
+    single-sensor spike), then a promoted tier-3 interval, then the first record.
+    """
+    for wanted in ((2, "demoted"), (3, "promoted")):
+        found = next((r for r in records if (r["original_tier"], r["action"]) == wanted), None)
+        if found is not None:
+            return found
+    return records[0] if records else None
+
+
 def copy_panel(records: list[dict], path: str) -> str | None:
-    """Copy one arbiter input panel, preferring a promoted interval."""
-    chosen = next((r for r in records if r["action"] == "promoted"), records[0] if records else None)
+    """Save the chosen arbiter input panel with a title that marks it as synthetic.
+
+    The arbiter's own input image is left as it is; the title is added only to
+    this copy.
+    """
+    chosen = choose_panel(records)
     if chosen is None:
         return None
-    shutil.copyfile(chosen["image"], path)
+    image = plt.imread(chosen["image"])
+    height, width = image.shape[:2]
+    dpi, title_inches = 110, 0.45
+    fig = plt.figure(figsize=(width / dpi, height / dpi + title_inches), dpi=dpi)
+    ax = fig.add_axes((0.0, 0.0, 1.0, height / (height + title_inches * dpi)))
+    ax.imshow(image)
+    ax.axis("off")
+    s, e = chosen["interval"]
+    fig.suptitle(f"Synthetic data: arbiter input for tier-{chosen['original_tier']} interval [{s}, {e}], "
+                 f"{ACTION_TEXT.get(chosen['action'], chosen['action'])}", fontsize=11, y=0.995, va="top")
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    fig.savefig(path, dpi=dpi)
+    plt.close(fig)
     return path

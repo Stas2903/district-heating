@@ -166,7 +166,7 @@ def test_demo_end_to_end_on_a_small_offline_series(tmp_path, monkeypatch, capsys
     monkeypatch.setattr(cli, "rolling_backtest", spy_backtest)
     code = cli.main(["demo", "--encoder", "fake", "--data", str(data_path), "--truth", str(truth_path),
                      "--folds", "2", "--refit-every", "1", "--train-days", "14",
-                     "--out", str(out), "--results", str(out), "--figures", str(out / "fig")])
+                     "--out", str(tmp_path / "scratch"), "--results", str(out), "--figures", str(out / "fig")])
     assert code == 0
     res = json.loads((out / "eval_results.json").read_text(encoding="utf-8"))
     assert res["n_events"] == 2 and res["rows_raw"] == 24 * 7 * 6

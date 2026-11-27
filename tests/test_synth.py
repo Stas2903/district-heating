@@ -102,3 +102,30 @@ def test_custom_short_schedule_keeps_dropouts_away_from_faults():
     assert ((drop["end_index"] < 400 - 24) | (drop["start_index"] > 402 + 24)).all()
     with pytest.raises(ValueError, match="too short"):
         synth.generate(hours=420, faults=faults)
+
+
+def test_drop_and_drift_have_the_documented_size(generated):
+    data, _ = generated
+    baseline, _ = _no_fault_copy()  # same noise: faults are injected after every base draw
+    for f in synth.FAULT_SCHEDULE:
+        seg = slice(f.start, f.end + 1)
+        d_feed = (data["temp_feed"].iloc[seg] - baseline["temp_feed"].iloc[seg]).to_numpy()
+        d_ret = (data["temp_return"].iloc[seg] - baseline["temp_return"].iloc[seg]).to_numpy()
+        if f.kind == "drop":
+            assert np.allclose(d_feed, -15.0, atol=2e-3) and np.allclose(d_ret, -6.0, atol=2e-3)
+        if f.kind == "drift":
+            assert np.allclose(d_feed, 0.0, atol=2e-3)
+            assert np.allclose(d_ret, np.linspace(0.0, 5.0, f.end - f.start + 1), atol=2e-3)
+
+
+def test_scattered_dropouts_keep_a_day_away_from_both_ends_of_every_fault():
+    # Twenty seeds, because one seed can miss a too-narrow buffer by luck (~half of them would).
+    for seed in range(20):
+        nan_rows, zero_rows = synth._dropout_rows(np.random.default_rng(seed), synth.DEFAULT_HOURS,
+                                                  synth.FAULT_SCHEDULE)
+        rows = np.r_[nan_rows, zero_rows]
+        assert len(np.unique(rows)) == synth.N_SCATTERED_NAN + synth.N_ZERO
+        assert rows.min() >= 168
+        assert not ((rows >= synth.DROPOUT_BLOCK[0]) & (rows <= synth.DROPOUT_BLOCK[1])).any()
+        for f in synth.FAULT_SCHEDULE:
+            assert not ((rows >= f.start - 24) & (rows <= f.end + 24)).any(), (seed, f.kind, f.start)

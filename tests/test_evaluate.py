@@ -1,3 +1,4 @@
+import numpy as np
 import pandas as pd
 
 from heatnet import evaluate
@@ -44,3 +45,15 @@ def test_detection_report_per_kind_and_ablation():
     rows = evaluate.ablation(df, events, ("v",), [("a", found), ("b", [])])
     assert [(r["name"], r["intervals"], r["recall"]) for r in rows] == [("a", 2, [2, 3]), ("b", 0, [0, 3])]
     assert rows[0]["pseudo_recall"] == [0, 0]  # a constant channel has no pseudo-label events
+
+
+def test_ablation_scores_recall_against_real_pseudo_label_events():
+    rng = np.random.default_rng(1)
+    v = 50 + rng.normal(0, 0.5, 24 * 14)
+    v[100] += 30.0
+    v[250] -= 30.0
+    df = pd.DataFrame({"date": pd.date_range("2030-01-07", periods=len(v), freq="h"), "v": v})
+    assert evaluate.pseudo_label_events(df, ("v",)) == [[100, 100], [250, 250]]
+    empty = evaluate.truth_to_clean_index(_truth([]), df["date"])
+    rows = evaluate.ablation(df, empty, ("v",), [("one", [[95, 105]]), ("both", [[90, 110], [249, 251]]), ("none", [])])
+    assert [r["pseudo_recall"] for r in rows] == [[1, 2], [2, 2], [0, 2]]

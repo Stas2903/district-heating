@@ -45,6 +45,17 @@ def test_normalize_out_of_range_values():
     assert normalize({"confidence_real_anomaly": -4})["confidence_real_anomaly"] == 1
     assert normalize({"confidence_real_anomaly": "high"})["confidence_real_anomaly"] == 1
     assert set(normalize({"extra": 1})) == set(SAFE_DEFAULT)
+    assert normalize({"extra": 1}) == {"channels_coherent": "unclear", "likely_sensor_artifact": "unclear",
+                                       "confidence_real_anomaly": 1, "visible_evidence": "no_evidence"}
+
+
+def test_missing_confidence_defaults_to_low_and_never_promotes():
+    reply = {"channels_coherent": "yes", "likely_sensor_artifact": "no", "visible_evidence": "both drop"}
+    assert normalize(reply) == {**reply, "confidence_real_anomaly": 1}
+    assert parse_verdict(json.dumps(reply)) == {**reply, "confidence_real_anomaly": 1}
+    assert retier(3, parse_verdict(json.dumps(reply))) == ("tier_3", "unchanged")
+    # the same reply with an explicit medium confidence does promote: the default is what holds it back
+    assert retier(3, parse_verdict(json.dumps({**reply, "confidence_real_anomaly": 2}))) == (PROMOTED, "promoted")
 
 
 # ---------- re-tiering ----------
@@ -282,6 +293,8 @@ def test_consistency_rates_and_lift():
     assert rep["coherent_rate"] == {"tier2": 1.0, "tier3": 0.25}
     assert rep["coherence_lift_t2_over_t3"] == pytest.approx(4.0)
     assert rep["artifact_yes"] == {"tier2": 0, "tier3": 2}
+    assert rep["artifact_rate"] == {"tier2": 0.0, "tier3": 0.5}  # 2 of the 4 tier-3 records
+    assert (rep["n_tier2"], rep["n_tier3"], rep["coherent_yes"]) == (2, 4, {"tier2": 2, "tier3": 1})
     assert consistency.analyze([rec(2, "yes", "no")])["coherence_lift_t2_over_t3"] is None
 
 

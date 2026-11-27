@@ -89,6 +89,7 @@ def test_detect_finds_injected_spike_with_offline_encoder():
     found = detect(x, PixelPatchEncoder(), Vit4tsConfig())
     assert any(s <= 705 and e >= 700 for s, e in found)
     assert all(e - s < 200 for s, e in found)
+    assert found == [[696, 717]]  # measured; the spike is hours 700-705, EWMA smoothing widens it
 
 
 def test_score_on_too_short_series_is_zero():
@@ -101,6 +102,24 @@ def test_threshold_uses_k():
     s[50:55] = 10.0
     assert scoring.threshold_intervals(s, k=1.0) == [[10, 10], [50, 54]]
     assert scoring.threshold_intervals(s, k=2.0) == [[50, 54]]
+
+
+def test_threshold_is_relative_to_the_mean():
+    s = np.full(100, 10.0)
+    s[40:45] = 12.0  # mean 10.1, std 0.436: threshold 10.97 for k = 2
+    assert scoring.threshold_intervals(s, k=2.0) == [[40, 44]]
+    assert scoring.threshold_intervals(-s, k=2.0) == []  # a dip is not an anomaly score
+    assert scoring.threshold_intervals(s + 1000.0, k=2.0) == [[40, 44]]  # shifting all scores changes nothing
+
+
+def test_cross_patch_dissimilarity_uses_the_best_match_anywhere_in_the_reference():
+    feats = np.tile(np.array([[1.0, 0.0], [0.0, 1.0], [1.0, 0.0]]), (5, 1, 1))  # reference positions differ
+    feats[1, 0] = [0.0, 1.0]  # unusual position, but it matches reference position 1 exactly
+    feats[3, 2] = [1.0, 1.0]  # halfway between: best cosine is 1/sqrt(2)
+    d = scoring.cross_patch_dissimilarity(feats)
+    expected = np.zeros((5, 3))
+    expected[3, 2] = 1.0 - 1.0 / np.sqrt(2.0)
+    assert np.allclose(d, expected, atol=1e-12)
 
 
 def test_multi_scale_pool_matches_an_explicit_loop():

@@ -87,3 +87,12 @@ def test_missing_columns_and_nans_are_skipped():
 def test_slice_bounds_rejects_non_positive_stride(stride):
     with pytest.raises(ValueError):
         iv.slice_bounds(10, 4, stride)
+
+
+def test_mass_imbalance_flags_a_negative_deviation():
+    mb = 8.0 + np.tile([-1.0, 1.0], 100)
+    # Overwriting 8 points with low values leaves 96 sevens, 96 nines and 8 lows,
+    # so the median is 7, the MAD is 2 and the threshold is again 11.8608 (now below 7).
+    mb[30:34] = 7.0 - 11.85
+    mb[60:64] = 7.0 - 11.87
+    assert physics.detect(_phys_frame(mass_imbalance=mb)) == [[60, 63]]

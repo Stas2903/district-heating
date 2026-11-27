@@ -143,3 +143,20 @@ def test_parallel_deseasoning_gives_identical_results():
     parallel = run_stage1(df, PixelPatchEncoder(), cfg, workers=3)
     assert parallel.per_channel == serial.per_channel and parallel.final == serial.final
     assert parallel.variance_share == serial.variance_share
+
+
+def test_stage1_uses_its_own_physics_config(monkeypatch):
+    monkeypatch.setattr(pipeline, "channel_intervals", lambda values, enc, cfg, times=None, deseasoned=None: ([], {}))
+    df = _frame()
+    df.loc[150:151, "temp_diff"] = -5.0  # 2 h: shorter than the default 3 h minimum
+    assert run_stage1(df, StubEncoder(), Stage1Config()).physics == []
+    cfg = Stage1Config(physics=pipeline.physics.PhysicsConfig(min_interval=1))
+    res = run_stage1(df, StubEncoder(), cfg)
+    assert res.physics == [[150, 151]] and res.final == [[150, 151]] and res.tiers == [3]
+
+
+def test_short_fragments_inside_a_slice_are_merged_before_the_length_filter(monkeypatch):
+    monkeypatch.setattr(pipeline.vit, "detect", lambda x, enc, cfg: [[5, 8], [12, 15]])  # 4 h each
+    cfg = Stage1Config(deseason="linear", slice_hours=None, merge_gap=48, min_length=6)
+    found, _ = pipeline.channel_intervals(np.arange(250, dtype=float), StubEncoder(), cfg)
+    assert found == [[5, 15]]  # merged to 11 h and kept, not dropped as two short pieces

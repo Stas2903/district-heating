@@ -155,3 +155,45 @@ def test_parallel_refits_give_identical_predictions():
     parallel = rolling_backtest(df, "y", ["x"], cfg, params={"num_iterations": 20}, workers=2)
     pd.testing.assert_frame_equal(serial.predictions, parallel.predictions)
     assert serial.refits == parallel.refits and len(serial.refits) == 2
+
+
+def test_each_fold_is_forecast_by_the_latest_model_trained_up_to_its_origin(monkeypatch):
+    # refit_every=2: folds 0-1 use the fold-0 model, 2-3 the fold-2 model, 4-5 the fold-4 model.
+    # Reusing a later model for an earlier fold would forecast with a model that saw the future.
+    df = _hourly(24 * 40)
+    used = []
+    real_predict = direct.DirectForecaster.predict
+
+    def spy_predict(self, history):
+        used.append((history["date"].iloc[-1], self.trained_through))
+        return real_predict(self, history)
+
+    monkeypatch.setattr(direct.DirectForecaster, "predict", spy_predict)
+    cfg = BacktestConfig(n_folds=6, refit_every=2, train_hours=24 * 21, stl_period=24)
+    res = rolling_backtest(df, "y", ["x"], cfg, params={"num_iterations": 5})
+    origins = sorted(res.predictions["origin"].unique())
+    origin_times = df["date"].iloc[origins].tolist()
+    assert [u[0] for u in used] == origin_times  # one forecast per fold, from its own origin
+    assert [u[1] for u in used] == [origin_times[f - f % 2] for f in range(6)]
+    assert all(trained <= origin for origin, trained in used)
+
+
+def test_fit_trains_on_the_target_override():
+    df = _hourly(24 * 30)
+    override = df["y"].to_numpy() * 0.5 + 40.0 * np.cos(2 * np.pi * np.arange(len(df)) / 168)
+    params = {"num_iterations": 20}
+    history = df.iloc[: 24 * 25]
+    with_override = direct.DirectForecaster("y", ["x"], horizon=3, params=params).fit(df, override)
+    on_the_series = direct.DirectForecaster("y", ["x"], horizon=3, params=params).fit(df.assign(y=override))
+    raw = direct.DirectForecaster("y", ["x"], horizon=3, params=params).fit(df)
+    # same labels and lag features as a model trained on the override series itself
+    assert np.array_equal(with_override.predict(history), on_the_series.predict(history))
+    assert np.abs(with_override.predict(history) - raw.predict(history)).min() > 1.0
+    constant = direct.DirectForecaster("y", ["x"], horizon=2, params=params).fit(df, np.full(len(df), 50.0))
+    assert np.allclose(constant.predict(history), 50.0)  # every label is 50, whatever the raw target says
+
+
+def test_smape_with_negative_values_and_opposite_signs():
+    assert metrics.smape([-100, -100], [-110, -90]) == pytest.approx(100 * (20 / 210 + 20 / 190) / 2)
+    assert metrics.smape([10.0], [-10.0]) == pytest.approx(200.0)  # the maximum: opposite signs
+    assert metrics.smape([-4.0, 6.0], [4.0, 6.0]) == pytest.approx(100.0)

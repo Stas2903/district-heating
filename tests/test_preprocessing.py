@@ -153,3 +153,22 @@ def test_weekly_iqr_fence_boundary():
     df = _one_week(v)
     assert labels.weekly_iqr(df, "v", k - 0.01)[100]
     assert not labels.weekly_iqr(df, "v", k + 0.01)[100]
+
+
+def test_weekly_zscore_flags_low_outliers_too():
+    v = np.tile([49.0, 51.0], 84)
+    v[100] = 44.0
+    z = abs(44.0 - v.mean()) / v.std(ddof=1)
+    df = _one_week(v)
+    assert np.flatnonzero(labels.weekly_zscore(df, "v", threshold=z - 0.01)).tolist() == [100]
+    assert not labels.weekly_zscore(df, "v", threshold=z + 0.01).any()
+
+
+def test_weekly_iqr_lower_fence_boundary():
+    v = np.tile([49.0, 51.0], 84)
+    v[100] = 44.0
+    q1, q3 = np.quantile(v, [0.25, 0.75])  # 49 and 51
+    k = (q1 - 44.0) / (q3 - q1)  # 2.5: 44 sits exactly on the lower fence
+    df = _one_week(v)
+    assert np.flatnonzero(labels.weekly_iqr(df, "v", k - 0.01)).tolist() == [100]
+    assert not labels.weekly_iqr(df, "v", k + 0.01).any()

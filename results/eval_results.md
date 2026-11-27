@@ -6,7 +6,7 @@ These numbers describe this synthetic run only. They are not the results on the 
 - Image encoder: OpenCLIP ViT-B-16 (laion400m_e32)
 - Arbiter: mock (rule-based, offline)
 - Series: 17856 raw hours, 17809 after cleaning; 11 injected fault events
-- Runtime: 355 s
+- Runtime: 368 s
 
 ## Detection (Stage 1) against the injected faults
 

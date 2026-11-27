@@ -67,9 +67,7 @@ class OpenClipEncoder:
             import open_clip
             import torch
         except ImportError as exc:  # pragma: no cover - depends on optional extra
-            raise ImportError(
-                "The CLIP encoder needs the 'vision' extra: pip install -e '.[vision]'"
-            ) from exc
+            raise ImportError('the CLIP encoder needs the vision extra: pip install -e ".[vision]"') from exc
         self._torch = torch
         self.model, _, self.preprocess = open_clip.create_model_and_transforms(model_name, pretrained=pretrained)
         self.model.eval()

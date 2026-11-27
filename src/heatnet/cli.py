@@ -15,13 +15,17 @@ import pandas as pd
 from heatnet import cleaning, evaluate, figures, synth
 from heatnet.arbiter.run import run_stage2, select_arbiter
 from heatnet.forecast.backtest import BacktestConfig, rolling_backtest
-from heatnet.pipeline import BASELINE, Stage1Config, run_stage1
+from heatnet.pipeline import BASELINE, Stage1Config, Stage1Result, run_stage1
 from heatnet.vit4ts.encoders import make_encoder
 
 DATA = Path("data/synthetic/heating_synthetic.csv")
 TRUTH = Path("data/synthetic/faults.csv")
 FORECAST_TARGET = "flow_return"
 FORECAST_INPUTS = ["outdoor_temp", "temp_feed", "temp_return", "flow_feed", "flow_return"]
+# The committed results/ and docs/figures/ come from the CLIP run. A fake-encoder
+# run writes here instead unless --results / --figures say otherwise.
+FAKE_OUTPUTS = Path("outputs") / "fake"
+MISSING_EXTRA_HINT = "(or run with --encoder fake)"
 MOCK_NOTE = ("> With the mock arbiter these numbers test the Stage 2 plumbing, not a vision-language model. "
              "The mock is deterministic, so its stability is 100% by construction.")
 
@@ -129,8 +133,25 @@ def render_markdown(r: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def ablation_detectors(s1: Stage1Result, base: Stage1Result, config: Stage1Config) -> list[tuple[str, list]]:
+    """The rows of the detection ablation: (name, intervals) per detector."""
+    baseline_name = (f"Paper-style baseline (linear detrend, {BASELINE.vit.window} h windows, "
+                     f"{len(BASELINE.channels)} channel)")
+    return [
+        (baseline_name, base.final),
+        (f"Visual only, {config.min_agreement}-of-{len(config.channels)} channel agreement", s1.agreed),
+        ("Physics checks only", s1.physics),
+        ("Full Stage 1 (agreement OR physics)", s1.final),
+    ]
+
+
 def demo(args) -> int:
     start = time.time()
+    try:  # first, so a missing optional extra fails before any data is generated or loaded
+        encoder = make_encoder(args.encoder)
+    except ImportError as exc:
+        print(f"error: {exc}  {MISSING_EXTRA_HINT}", file=sys.stderr)
+        return 2
     data_path, truth_path = Path(args.data), Path(args.truth)
     if not data_path.exists() or not truth_path.exists():
         print("Generating synthetic data ...")
@@ -143,7 +164,6 @@ def demo(args) -> int:
     events = evaluate.truth_to_clean_index(truth, df["date"])
     print(f"Loaded {len(raw)} rows, {len(df)} after cleaning, {len(events)} fault events (synthetic)")
 
-    encoder = make_encoder(args.encoder)
     config = Stage1Config()
     print(f"Stage 1 with encoder: {encoder.name}")
     s1 = run_stage1(df, encoder, config, progress=print, workers=args.workers)
@@ -162,20 +182,13 @@ def demo(args) -> int:
     bt_cfg = BacktestConfig(n_folds=args.folds, refit_every=args.refit_every, train_hours=args.train_days * 24)
     bt = rolling_backtest(hourly, FORECAST_TARGET, FORECAST_INPUTS, bt_cfg, workers=args.workers)
 
-    baseline_name = (f"Paper-style baseline (linear detrend, {BASELINE.vit.window} h windows, "
-                     f"{len(BASELINE.channels)} channel)")
     results = {
         "encoder": encoder.name,
         "arbiter": s2.arbiter_name,
         "rows_raw": len(raw),
         "rows_clean": len(df),
         "n_events": len(events),
-        "ablation": evaluate.ablation(df, events, config.channels, [
-            (baseline_name, base.final),
-            (f"Visual only, {config.min_agreement}-of-{len(config.channels)} channel agreement", s1.agreed),
-            ("Physics checks only", s1.physics),
-            ("Full Stage 1 (agreement OR physics)", s1.final),
-        ]),
+        "ablation": evaluate.ablation(df, events, config.channels, ablation_detectors(s1, base, config)),
         "per_kind": evaluate.detection_report(events, s1.final)["per_kind"],
         "stage1": {"per_channel": {k: len(v) for k, v in s1.per_channel.items()}, "agreed": len(s1.agreed),
                    "physics": len(s1.physics), "final": len(s1.final), "tiers": s1.tier_counts()},
@@ -202,6 +215,7 @@ def demo(args) -> int:
 
     print()
     print(markdown)
+    print(f"Results written to {out}" + ("" if args.no_figures else f", figures to {args.figures}"))
     return 0
 
 
@@ -212,13 +226,23 @@ def _positive_int(text: str) -> int:
     return value
 
 
+def resolve_output_dirs(args) -> None:
+    """Fill in --results / --figures when they were not given."""
+    fake = args.encoder == "fake"
+    if args.results is None:
+        args.results = str(FAKE_OUTPUTS / "results") if fake else "results"
+    if args.figures is None:
+        args.figures = str(FAKE_OUTPUTS / "figures") if fake else "docs/figures"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="heatnet", description=__doc__)
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     d = sub.add_parser("demo", help="run the full pipeline and evaluation on the synthetic data")
     d.add_argument("--encoder", choices=["clip", "fake"], default="clip",
-                   help="clip = frozen OpenCLIP ViT-B/16 (default); fake = offline pixel stand-in")
+                   help="clip = frozen OpenCLIP ViT-B/16 (default); fake = offline pixel stand-in, "
+                        "which writes under outputs/fake/ unless --results / --figures are given")
     d.add_argument("--data", default=str(DATA), help="telemetry CSV (generated if missing)")
     d.add_argument("--truth", default=str(TRUTH), help="ground-truth fault table CSV")
     d.add_argument("--folds", type=_positive_int, default=56, help="forecast backtest folds (one per day)")
@@ -228,8 +252,10 @@ def main(argv: list[str] | None = None) -> int:
                    help="processes for deseasoning and forecast refits (1 = serial; results are identical)")
     d.add_argument("--delay-seconds", type=float, default=0.0, help="pause between real arbiter calls")
     d.add_argument("--out", default="outputs", help="scratch outputs (arbiter panels)")
-    d.add_argument("--results", default="results", help="where eval_results.md/.json go")
-    d.add_argument("--figures", default="docs/figures", help="where README figures go")
+    d.add_argument("--results", default=None,
+                   help="where eval_results.md/.json go (default: results, or outputs/fake/results with --encoder fake)")
+    d.add_argument("--figures", default=None,
+                   help="where the README figures go (default: docs/figures, or outputs/fake/figures with --encoder fake)")
     d.add_argument("--no-figures", action="store_true")
 
     g = sub.add_parser("generate", help="regenerate the synthetic CSVs")
@@ -237,6 +263,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     if args.cmd == "demo":
+        resolve_output_dirs(args)
         return demo(args)
     DATA.parent.mkdir(parents=True, exist_ok=True)
     synth.write(str(DATA), str(TRUTH), seed=args.seed)

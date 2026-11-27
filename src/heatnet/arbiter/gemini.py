@@ -49,7 +49,7 @@ class GeminiArbiter:
             try:
                 from google import genai
             except ImportError as exc:
-                raise ImportError("The Gemini arbiter needs the 'gemini' extra: pip install -e '.[gemini]'") from exc
+                raise ImportError('the Gemini arbiter needs the gemini extra: pip install -e ".[gemini]"') from exc
             client = genai.Client(api_key=api_key)
         self.client = client
         self.model = model
